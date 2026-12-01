@@ -44,6 +44,8 @@ object NaviSync {
 
     /** Broadcast NaviSync sends once a download sync has finished changing local files. */
     const val ACTION_SYNC_FINISHED = "eu.todaro.navisync.action.SYNC_FINISHED"
+    /** Mirrors PlaylistPushActivity.EXTRA_THEN_DOWNLOAD: download the music after the upload. */
+    private const val EXTRA_THEN_DOWNLOAD = "$PACKAGE.extra.THEN_DOWNLOAD"
     private const val AUTHORITY = "${BuildConfig.APPLICATION_ID}.navisync"
 
     /** Mirrors PlaylistPushActivity.RESULT_NOT_CONFIGURED in NaviSync. */
@@ -53,7 +55,11 @@ object NaviSync {
      * Create the [Intent] that makes NaviSync upload the given playlists. It must be launched for a
      * result: NaviSync only accepts requests whose caller it can identify.
      */
-    suspend fun createSyncIntent(context: Context, playlists: Collection<Playlist>): Intent {
+    suspend fun createSyncIntent(
+        context: Context,
+        playlists: Collection<Playlist>,
+        thenDownload: Boolean = false,
+    ): Intent {
         val file =
             withContext(Dispatchers.IO) {
                 val json =
@@ -86,6 +92,7 @@ object NaviSync {
                 "application/json",
             )
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra(EXTRA_THEN_DOWNLOAD, thenDownload)
     }
 
     /**

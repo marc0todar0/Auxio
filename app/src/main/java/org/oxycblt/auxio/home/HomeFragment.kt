@@ -94,6 +94,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var pendingImportTarget: Playlist? = null
     private var naviSyncLauncher: ActivityResultLauncher<Intent>? = null
     private var naviDownloadLauncher: ActivityResultLauncher<Intent>? = null
+    private var naviFullSyncLauncher: ActivityResultLauncher<Intent>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,6 +143,14 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                             result.resultCode,
                             R.string.lng_navisync_download_started,
                         )
+                    )
+            }
+
+        naviFullSyncLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                requireContext()
+                    .showToast(
+                        NaviSync.messageFor(result.resultCode, R.string.lng_navisync_full_started)
                     )
             }
 
@@ -203,7 +212,37 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         storagePermissionLauncher = null
         naviSyncLauncher = null
         naviDownloadLauncher = null
+        naviFullSyncLauncher = null
         binding.homeNormalToolbar.setOnMenuItemClickListener(null)
+    }
+
+    private fun downloadFromNavidrome() {
+        try {
+            naviDownloadLauncher?.launch(NaviSync.createDownloadIntent())
+        } catch (e: ActivityNotFoundException) {
+            requireContext().showToast(R.string.err_navisync_missing)
+        }
+    }
+
+    /**
+     * Push the playlists and then download the server's music, in one NaviSync request so that
+     * NaviSync runs the two one after the other and never at the same time.
+     */
+    private fun syncEverythingWithNavidrome() {
+        val playlists = homeModel.playlistList.value
+        if (playlists.isEmpty()) {
+            downloadFromNavidrome()
+            return
+        }
+        L.d("Handing ${playlists.size} playlists to NaviSync, then downloading")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val intent = NaviSync.createSyncIntent(requireContext(), playlists, thenDownload = true)
+            try {
+                naviFullSyncLauncher?.launch(intent)
+            } catch (e: ActivityNotFoundException) {
+                requireContext().showToast(R.string.err_navisync_missing)
+            }
+        }
     }
 
     private fun syncPlaylistsToNavidrome() {
@@ -250,11 +289,11 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 true
             }
             R.id.action_download_navidrome -> {
-                try {
-                    naviDownloadLauncher?.launch(NaviSync.createDownloadIntent())
-                } catch (e: ActivityNotFoundException) {
-                    requireContext().showToast(R.string.err_navisync_missing)
-                }
+                downloadFromNavidrome()
+                true
+            }
+            R.id.action_sync_all_navidrome -> {
+                syncEverythingWithNavidrome()
                 true
             }
 
