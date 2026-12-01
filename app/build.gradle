@@ -40,6 +40,25 @@ android {
         }
     }
 
+    // Personal fork: sign release builds with the fork key, kept outside the repo. The password
+    // comes from -PRELEASE_STORE_PASSWORD, the env var of the same name, or ~/.android/auxio-fork.pass.
+    // Without one (e.g. on CI) the release APK stays unsigned.
+    def home = System.getProperty("user.home")
+    def passFile = file("$home/.android/auxio-fork.pass")
+    def storePw = findProperty("RELEASE_STORE_PASSWORD") ?: System.getenv("RELEASE_STORE_PASSWORD") ?:
+            (passFile.exists() ? passFile.text.trim() : null)
+    if (storePw != null) {
+        signingConfigs {
+            release {
+                storeFile file(findProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE") ?:
+                        "$home/.android/auxio-fork.jks")
+                storePassword storePw
+                keyAlias findProperty("RELEASE_KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS") ?: "auxio-fork"
+                keyPassword findProperty("RELEASE_KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD") ?: storePw
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -50,6 +69,7 @@ android {
             // Personal fork: distinct package so it installs alongside (and never
             // collides with the signature of) upstream Auxio builds.
             applicationIdSuffix ".fork"
+            signingConfig signingConfigs.findByName("release")
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
